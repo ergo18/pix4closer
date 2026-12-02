@@ -1,0 +1,8 @@
+node_modules/
+*.log
+.DS_Store
+Thumbs.db
+# Work files: keep them with your art, not in the tool.
+*.pix4closer.json
+*.bcsprite.json
+/out/

@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>pix4closer</title>
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand"><span class="dot"></span><span>pix<b>4</b>closer</span><small>avatar creator</small></div>
+    <label class="field" title="Where the sprite is going: it sets the rules and the preview">For
+      <select id="profileSel"></select>
+    </label>
+    <label class="field">Name <input id="label" maxlength="32" placeholder="Orange cat" autocomplete="off"></label>
+    <label class="field"><span id="slugLabel">Id</span> <input id="slug" maxlength="24" placeholder="orange-cat" autocomplete="off" spellcheck="false"></label>
+    <label class="field">Frame size
+      <select id="pxSel"></select>
+    </label>
+    <div class="spacer"></div>
+    <button id="btnNew" title="Start a new sprite">New</button>
+    <button id="btnOpen" title="Open a project (.pix4closer.json), a strip PNG or a drawing">Open…</button>
+    <button id="btnSave" title="Save the project to keep working on it later">Save project</button>
+    <button id="btnImport" class="accent2" title="Turn a drawing on a plain background into frames">Import drawing…</button>
+    <button id="btnExport" class="accent" title="The PNG strip">Export PNG</button>
+    <button id="btnExportJson" title="Where the idle and talking loops are, for game engines and web pages" hidden>Export JSON</button>
+    <input id="fileIn" type="file" accept=".json,.png,.jpg,.jpeg,.webp,image/*" hidden>
+  </header>
+
+  <main class="layout">
+    <!-- Tools and colours -->
+    <aside class="panel tools">
+      <h3>Tools</h3>
+      <div class="toolgrid">
+        <button class="tool" data-tool="pencil" title="Pencil (B). Right-click erases.">✏️<span>Pencil</span></button>
+        <button class="tool" data-tool="eraser" title="Eraser (E)">🧽<span>Eraser</span></button>
+        <button class="tool" data-tool="fill" title="Fill (G)">🪣<span>Fill</span></button>
+        <button class="tool" data-tool="picker" title="Pick colour (I, or Alt+click)">💧<span>Pick</span></button>
+      </div>
+      <label class="check"><input type="checkbox" id="optMirror"> Mirror left/right <kbd>M</kbd></label>
+      <label class="check"><input type="checkbox" id="optOnion" checked> Show previous frame <kbd>O</kbd></label>
+      <label class="check"><input type="checkbox" id="optGrid" checked> Grid</label>
+
+      <h3>Colour</h3>
+      <div class="colorrow">
+        <input type="color" id="color" value="#1b1b24">
+        <input id="colorHex" value="#1b1b24" maxlength="7" spellcheck="false">
+        <button id="btnAddSwatch" title="Add this colour to the palette">+</button>
+      </div>
+      <div class="sub">Palette <small>(right-click a swatch to remove)</small></div>
+      <div id="palette" class="swatches"></div>
+      <div class="sub">In use</div>
+      <div id="inUse" class="swatches"></div>
+
+      <h3>This frame</h3>
+      <div class="nudge">
+        <button data-shift="0,-1" title="Move up (Shift+↑)">↑</button>
+        <button data-shift="-1,0" title="Move left (Shift+←)">←</button>
+        <button data-shift="1,0" title="Move right (Shift+→)">→</button>
+        <button data-shift="0,1" title="Move down (Shift+↓)">↓</button>
+      </div>
+      <div class="row2">
+        <button id="btnFlip">Flip</button>
+        <button id="btnClear">Clear</button>
+      </div>
+      <div class="row2">
+        <button id="btnUndo" title="Ctrl+Z">Undo</button>
+        <button id="btnRedo" title="Ctrl+Y">Redo</button>
+      </div>
+    </aside>
+
+    <!-- Canvas and frames -->
+    <section class="stage">
+      <div id="stageBox" class="stagebox"><canvas id="editor"></canvas></div>
+      <div class="statusbar"><span id="status">—</span><span id="hint">B pencil · E eraser · G fill · I pick · ←/→ frames · D duplicate · A motion · R recolour</span></div>
+      <div class="framebar">
+        <div id="frames" class="frames"></div>
+        <div class="frameops">
+          <button id="btnMotion" class="accent2" title="Make talking or idle frames by moving a part of this frame (A)">✨ Add motion…</button>
+          <button id="btnRecolour" class="accent2" title="Change one colour in every frame: team colours, outfits (R)">🎨 Recolour…</button>
+          <button id="btnAddFrame" title="New empty frame after this one">+ Empty</button>
+          <button id="btnDupFrame" title="Copy this frame (D)">Duplicate</button>
+          <button id="btnLeft" title="Move frame left">◀</button>
+          <button id="btnRight" title="Move frame right">▶</button>
+          <button id="btnDelFrame" class="danger" title="Delete this frame">Delete</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Preview and checks: built for the active profile (js/app.js) -->
+    <aside class="panel side">
+      <div class="scene-pick">
+        <button data-scene="dark" class="on">Dark</button>
+        <button data-scene="bright">Bright</button>
+        <button data-scene="busy">Busy</button>
+        <button data-scene="green">Green</button>
+      </div>
+      <div id="preview"></div>
+
+      <h3>Up close</h3>
+      <div class="closeup">
+        <div><span class="p4c-sprite big"></span><small>Idle loop</small></div>
+        <div><span class="p4c-sprite big talk"></span><small>Talking loop</small></div>
+      </div>
+
+      <h3 id="checkTitle">Export check</h3>
+      <ul id="checks" class="checks"></ul>
+      <ul id="hints" class="hints"></ul>
+    </aside>
+  </main>
+
+  <!-- New sprite -->
+  <dialog id="newDlg">
+    <form method="dialog">
+      <h2>New sprite</h2>
+      <p class="muted">Frames 1–2 are the idle loop, the rest the talking loop.</p>
+      <label class="field">Frame size
+        <select id="newPx"></select>
+      </label>
+      <label class="field">Frames
+        <select id="newFrames"></select>
+      </label>
+      <p class="muted">Anything not saved as a project is replaced.</p>
+      <div class="dlgbtns"><button value="cancel">Cancel</button><button value="ok" class="accent">Start</button></div>
+    </form>
+  </dialog>
+
+  <!-- Import a drawing -->
+  <dialog id="impDlg" class="wide">
+    <div class="imp">
+      <div class="imp-src">
+        <div class="imp-head">
+          <button id="impChoose">Choose image…</button>
+          <span id="impFile" class="muted">No image yet. You can also drop one on the window.</span>
+          <span class="spacer"></span>
+          <label class="check"><input type="checkbox" id="impCutout" checked> Show cut-out</label>
+        </div>
+        <div class="imp-canvasbox"><canvas id="impCanvas"></canvas></div>
+        <p id="impInfo" class="muted"></p>
+        <div class="imp-head">
+          <button id="impAll">Use all, in order</button>
+          <button id="impNone">Clear the choice</button>
+          <span class="muted">Click the drawings to choose the frames, in order.</span>
+        </div>
+      </div>
+
+      <div class="imp-opts">
+        <h3>Background</h3>
+        <div class="optrow">
+          <select id="impBg">
+            <option value="auto">Find it</option>
+            <option value="white">White</option>
+            <option value="black">Black</option>
+            <option value="gray">Gray (as found)</option>
+            <option value="transparent">Transparent</option>
+            <option value="pick">Click the image to choose</option>
+          </select>
+          <span id="impBgSwatch" class="bgswatch"></span>
+        </div>
+        <label class="slider">How close to the background <input type="range" id="impTol" min="0" max="140" value="40"><output></output></label>
+        <label class="check"><input type="checkbox" id="impEdges" checked> Only background touching the edges <small>(keeps white or black inside the animal)</small></label>
+
+        <h3>Frames on the sheet</h3>
+        <label class="check"><input type="radio" name="impMode" value="auto" checked> Find each drawing</label>
+        <label class="slider indent">Join pieces closer than <input type="range" id="impGap" min="0" max="60" value="12"><output></output></label>
+        <label class="check"><input type="radio" name="impMode" value="grid"> Grid
+          <input id="impRows" type="number" min="1" max="20" value="1" class="num"> rows ×
+          <input id="impCols" type="number" min="1" max="20" value="5" class="num"> columns</label>
+
+        <h3>Pixel art</h3>
+        <div class="optrow">
+          <label class="field">Frame size <select id="impPx"></select></label>
+          <label class="field">Stand on <select id="impAlign"><option value="bottom">Bottom</option><option value="center">Middle</option></select></label>
+        </div>
+        <label class="slider">Colours <input type="range" id="impColors" min="2" max="32" value="12"><output></output></label>
+        <label class="slider">Empty margin (px) <input type="range" id="impPad" min="0" max="6" value="1"><output></output></label>
+        <label class="slider">Fill edges from (%) <input type="range" id="impCov" min="15" max="85" value="45"><output></output></label>
+        <label class="slider">Keep dark details <input type="range" id="impDark" min="0" max="100" value="40"><output></output></label>
+        <label class="check"><input type="checkbox" id="impStrays" checked> Remove stray pixels</label>
+        <label class="check"><input type="checkbox" id="impOutline"> Outline <input type="color" id="impOutlineColor" value="#14141c"></label>
+
+        <h3>Result</h3>
+        <div id="impResult" class="imp-result"></div>
+        <p id="impWarn" class="warn"></p>
+        <div class="dlgbtns">
+          <button id="impCancel">Cancel</button>
+          <button id="impAsStrip" hidden title="The image already is a strip: open it without converting">Open as a strip</button>
+          <button id="impAppend">Add after this frame</button>
+          <button id="impReplace" class="accent">Replace all frames</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Add motion: move a part of a frame to make new frames -->
+  <dialog id="motDlg" class="wide">
+    <div class="imp">
+      <div class="imp-src">
+        <div class="imp-head">
+          <span class="seg">
+            <button class="mtool on" data-mtool="box" title="Drag a box (Shift adds, Alt removes)">▭ Box</button>
+            <button class="mtool" data-mtool="brush" title="Paint the part (right-click removes)">🖌 Brush</button>
+            <button class="mtool" data-mtool="wand" title="One touching area of one colour (Shift adds, Alt removes)">✦ Same colour</button>
+            <button class="mtool" data-mtool="pivot" title="The joint it turns around: neck, shoulder, hilt">✚ Pivot</button>
+          </span>
+          <span class="seg">
+            <button id="motAll" title="Everything drawn">All</button>
+            <button id="motNone">None</button>
+            <button id="motInvert">Invert</button>
+          </span>
+          <label class="check"><input type="checkbox" id="motGhost" checked> Show the peak</label>
+        </div>
+        <div class="imp-canvasbox"><canvas id="motCanvas"></canvas></div>
+        <p id="motInfo" class="muted"></p>
+      </div>
+
+      <div class="imp-opts">
+        <h3>Start from</h3>
+        <div class="presets">
+          <button data-preset="mouth">👄 Mouth</button>
+          <button data-preset="head">🙂 Head tilt</button>
+          <button data-preset="limb">🗡 Arm / prop</button>
+          <button data-preset="bounce">⤒ Bounce</button>
+          <button data-preset="breathe">🫁 Breathe</button>
+        </div>
+        <p id="motHint" class="muted small"></p>
+
+        <h3>At its peak</h3>
+        <label class="slider">Turn (°, + = clockwise) <input type="range" id="motAngle" min="-60" max="60" value="0"><output></output></label>
+        <label class="slider">Move right (px) <input type="range" id="motDx" min="-16" max="16" value="0"><output></output></label>
+        <label class="slider">Move down (px) <input type="range" id="motDy" min="-16" max="16" value="0"><output></output></label>
+        <label class="slider">Stretch taller (%) <input type="range" id="motStretch" min="-30" max="30" value="0"><output></output></label>
+
+        <h3>Frames</h3>
+        <div class="optrow">
+          <label class="field">Rhythm
+            <select id="motRhythm">
+              <option value="openclose">Out and back (from rest)</option>
+              <option value="swing">Both ways</option>
+              <option value="oneway">Build up, snap back</option>
+            </select>
+          </label>
+        </div>
+        <label class="slider">How many <input type="range" id="motCount" min="1" max="6" value="4"><output></output></label>
+
+        <h3>Where the part was</h3>
+        <div class="optrow">
+          <select id="motBehind">
+            <option value="empty">Leave empty</option>
+            <option value="nearest">Fill from around it</option>
+            <option value="color">Fill with colour</option>
+          </select>
+          <input type="color" id="motColor" value="#1b1a24">
+        </div>
+        <label class="check"><input type="checkbox" id="motSmooth" checked> Smooth turning <small>(keeps lines joined)</small></label>
+
+        <h3>Result</h3>
+        <div class="mot-preview">
+          <canvas id="motAnim" width="128" height="128"></canvas>
+          <div id="motThumbs" class="imp-result"></div>
+        </div>
+
+        <h3>Put it</h3>
+        <select id="motTarget" class="full">
+          <option value="talk">As the talking frames (keeps Idle 1–2)</option>
+          <option value="layer">On top of the current talking frames</option>
+          <option value="idle2">As Idle 2 (one frame, at the peak)</option>
+          <option value="after">After this frame</option>
+        </select>
+        <p id="motWarn" class="warn"></p>
+        <div class="dlgbtns">
+          <button id="motCancel">Cancel</button>
+          <button id="motApply" class="accent">Apply</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Recolour: one colour (and its shades) in every frame -->
+  <dialog id="recDlg" class="wide">
+    <div class="imp">
+      <div class="imp-src">
+        <p class="muted">Click the colours to change, on the drawing or in the list; click again to leave them out. Every frame changes the same way.</p>
+        <div class="rec-previews">
+          <figure><canvas id="recBefore"></canvas><figcaption>Before</figcaption></figure>
+          <figure><canvas id="recAfter"></canvas><figcaption>After</figcaption></figure>
+        </div>
+        <div id="recStrip" class="imp-result"></div>
+      </div>
+      <div class="imp-opts">
+        <h3>Colours to change</h3>
+        <div id="recColours" class="swatches big"></div>
+        <label class="slider">Take in similar shades (°) <input type="range" id="recTol" min="0" max="60" value="20"><output></output></label>
+        <div class="optrow"><button id="recNone">None</button><span id="recCount" class="muted"></span></div>
+        <h3>New colour</h3>
+        <div id="recTeams" class="teams"></div>
+        <div class="optrow"><label class="field">Any colour <input type="color" id="recCustom" value="#e02424"></label></div>
+        <p class="muted small">Shading is kept: each shade stays as much darker or lighter as it was.</p>
+        <p id="recWarn" class="warn"></p>
+        <div class="dlgbtns">
+          <button id="recCancel">Cancel</button>
+          <button id="recExportAll" title="One PNG per team colour; the sprite itself stays as it is">Export every team colour</button>
+          <button id="recApply" class="accent">Apply</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast" role="status"></div>
+  <div id="dropzone" class="dropzone">Drop to open</div>
+
+  <script src="js/profiles.js"></script>
+  <!-- Targets: add yours here (see profiles/generic.js). The first is the default. -->
+  <script src="profiles/generic.js"></script>
+  <script src="profiles/becloser.js"></script>
+  <script src="js/imaging.js"></script>
+  <script src="js/project.js"></script>
+  <script src="js/motion.js"></script>
+  <script src="js/importer.js"></script>
+  <script src="js/motion-ui.js"></script>
+  <script src="js/recolour-ui.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

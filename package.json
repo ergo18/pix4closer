@@ -1,0 +1,23 @@
+{
+  "name": "pix4closer",
+  "version": "0.4.0",
+  "description": "Avatar creator: turn a drawing into an animated pixel-art sprite (idle + talking loops), edit it, add motion, export a PNG strip.",
+  "private": true,
+  "license": "Apache-2.0",
+  "scripts": {
+    "test": "node --test test/logic.test.js test/motion.test.js",
+    "test:browser": "node test/smoke.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "keywords": [
+    "pixel-art",
+    "sprite",
+    "avatar",
+    "animation",
+    "sprite-sheet",
+    "vtuber",
+    "stream-overlay"
+  ]
+}
